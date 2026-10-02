@@ -195,7 +195,9 @@ class BarcodeScannerApp:
             writer = csv.writer(file)
             self.write_csv_header(writer)
             for child in self.treeview.get_children():
-                writer.writerow(self.treeview.item(child, 'values'))
+                # Only export rows with the "match" tag
+                if "match" in self.treeview.item(child, 'tags'):
+                    writer.writerow(self.treeview.item(child, 'values'))
 
     def show_status(self, message, debug="", message_type='info'):
         color = self.colors.get(message_type, self.colors['text'])
@@ -205,12 +207,27 @@ class BarcodeScannerApp:
 
     def apply_filter(self, event=None):
         filter_text = self.filter_entry.get().lower()
+        matching_rows = []
+        non_matching_rows = []
+        
         for child in self.treeview.get_children():
             item = self.treeview.item(child)
             if filter_text in str(item['values']).lower():
-                self.treeview.item(child, tags=("match",))
+                matching_rows.append((child, item))
             else:
-                self.treeview.item(child, tags=("nomatch",))
+                non_matching_rows.append((child, item))
+
+        # Clear the Treeview
+        self.treeview.delete(*self.treeview.get_children())
+
+        # Insert matching rows first
+        for row, item in matching_rows:
+            self.treeview.insert("", tk.END, iid=row, text=item['text'], values=item['values'], tags=("match",))
+
+        # Insert non-matching rows
+        for row, item in non_matching_rows:
+            self.treeview.insert("", tk.END, iid=row, text=item['text'], values=item['values'], tags=("nomatch",))
+
         self.treeview.tag_configure("match", background="lightgreen")
         self.treeview.tag_configure("nomatch", background="white")
 
